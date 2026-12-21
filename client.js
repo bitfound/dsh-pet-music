@@ -836,6 +836,7 @@ window.__ModuleLoader__.load({
 .dpm-btn { flex: 0 0 auto; border: 1px solid var(--dsw-alias-border-l1); background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 8px; padding: 3px 7px; font-size: 12px; cursor: pointer; }
 .dpm-btn:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
 .dpm-btn[disabled] { opacity: .45; cursor: default; }
+.dpm-btn[data-open="true"] { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); }
 .dpm-progress { flex: 2 1 140px; min-width: 80px; height: 18px; accent-color: var(--dsw-alias-brand-primary); }
 .dpm-time { flex: 0 0 auto; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .dpm-vol { flex: 0 0 auto; width: 72px; height: 18px; accent-color: var(--dsw-alias-brand-primary); }
@@ -851,7 +852,7 @@ window.__ModuleLoader__.load({
 .dpm-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .dpm-msg { color: var(--dsw-alias-label-secondary); margin: 4px 0 0; }
 .dpm-msg[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
-.dpm-linkbtn { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; text-decoration-color: var(--dsw-alias-border-l2); }
+.dpm-root { display: block; }
 `;
 
     function PetMusicBar() {
@@ -877,6 +878,29 @@ window.__ModuleLoader__.load({
       /** 悬浮在标题上时显示全名：原生 title 被截断时不出现，这里自己画一个。 */
       const [hoverText, setHoverText] = useState('');
       const seenListRevision = useRef(-1);
+      const barRef = useRef(null);
+
+      // 点面板/播放条以外的区域时自动收起展开的面板；在面板内点歌、改目录不受影响。
+      useEffect(() => {
+        if (!showList && !showDirs) return undefined;
+        const onPointerDown = (event) => {
+          if (barRef.current && event.target instanceof Node && barRef.current.contains(event.target)) return;
+          setShowList(false);
+          setShowDirs(false);
+        };
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            setShowList(false);
+            setShowDirs(false);
+          }
+        };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          document.removeEventListener('keydown', onKeyDown);
+        };
+      }, [showList, showDirs]);
 
       const refreshList = useCallback(async (force = false) => {
         try {
@@ -1159,6 +1183,7 @@ window.__ModuleLoader__.load({
             key: 'list',
             type: 'button',
             className: 'dpm-btn',
+            'data-open': showList ? 'true' : 'false',
             'aria-expanded': showList ? 'true' : 'false',
             title: t('playlist'),
             onClick: () => {
@@ -1174,6 +1199,7 @@ window.__ModuleLoader__.load({
             key: 'dirs',
             type: 'button',
             className: 'dpm-btn',
+            'data-open': showDirs ? 'true' : 'false',
             'aria-expanded': showDirs ? 'true' : 'false',
             title: t('dirs'),
             onClick: () => {
@@ -1282,9 +1308,13 @@ window.__ModuleLoader__.load({
         h('style', { key: 'style' }, CSS),
         h(
           'div',
-          { className: 'dpm-bar' },
+          { className: 'dpm-root', ref: barRef },
+          h(
+            'div',
+            { className: 'dpm-bar' },
           h('div', { className: 'dpm-tip', role: 'tooltip', hidden: hoverText === '' }, hoverText),
           barChildren,
+        ),
         ),
         panels,
       );
