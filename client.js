@@ -1320,11 +1320,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dpm-bar' },
-          h('div', { className: 'dpm-tip', role: 'tooltip', hidden: hoverText === '' }, hoverText),
-          barChildren,
+            h('div', { className: 'dpm-tip', role: 'tooltip', hidden: hoverText === '' }, hoverText),
+            barChildren,
+          ),
+          panels,
         ),
-        ),
-        panels,
       );
     }
 
