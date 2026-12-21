@@ -1,6 +1,6 @@
 {
   "name": "dsh-pet-music",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Pet music: let the DSH desktop pet whale girl play songs from a local music folder, with a compact player, third-party pet menu items and a pet_music agent tool for request-by-chat.",
   "main": "index.js",
