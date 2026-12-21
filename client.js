@@ -840,7 +840,7 @@ window.__ModuleLoader__.load({
 .dpm-progress { flex: 2 1 140px; min-width: 80px; height: 18px; accent-color: var(--dsw-alias-brand-primary); }
 .dpm-time { flex: 0 0 auto; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 .dpm-vol { flex: 0 0 auto; width: 72px; height: 18px; accent-color: var(--dsw-alias-brand-primary); }
-.dpm-error { flex: 0 1 auto; color: var(--dsw-alias-state-warn-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.dpm-error { flex: 0 1 auto; color: var(--dsw-alias-state-warn-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
 .dpm-panel { box-sizing: border-box; width: 100%; max-width: 860px; min-width: 0; overflow: hidden; margin: 2px auto 0; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }
 .dpm-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dsw-alias-label-secondary); margin-bottom: 6px; }
 .dpm-track { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); cursor: pointer; font-size: 12px; }
@@ -879,6 +879,24 @@ window.__ModuleLoader__.load({
       const [hoverText, setHoverText] = useState('');
       const seenListRevision = useRef(-1);
       const barRef = useRef(null);
+      /** 消息面板自动消失计时器：成功提示 5 秒后自动清除，错误提示保留。 */
+      const msgTimerRef = useRef(null);
+      const showMessage = useCallback((text, isError) => {
+        setMessage(text ?? '');
+        setMessageIsError(Boolean(isError));
+        if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+        msgTimerRef.current = null;
+        if (text && !isError) {
+          msgTimerRef.current = setTimeout(() => {
+            setMessage('');
+            setMessageIsError(false);
+            msgTimerRef.current = null;
+          }, 5000);
+        }
+      }, []);
+      useEffect(() => () => {
+        if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      }, []);
 
       // 点面板/播放条以外的区域时自动收起展开的面板；在面板内点歌、改目录不受影响。
       useEffect(() => {
@@ -910,8 +928,7 @@ window.__ModuleLoader__.load({
           setDirs(Array.isArray(data.dirs) ? data.dirs : []);
           setDefaultDir(typeof data.defaultMusicDir === 'string' ? data.defaultMusicDir : '');
         } catch (error) {
-          setMessage(t('errorPrefix') + (error instanceof Error ? error.message : String(error)));
-          setMessageIsError(true);
+          showMessage(t('errorPrefix') + (error instanceof Error ? error.message : String(error)), true);
         }
       }, []);
 
@@ -928,8 +945,7 @@ window.__ModuleLoader__.load({
       }, [snap.listRevision, refreshList]);
 
       const togglePlay = useCallback(async () => {
-        setMessage('');
-        setMessageIsError(false);
+        showMessage('', false);
         // Autoplay was blocked: the click itself is a user gesture, so calling play() directly helps.
         if (snap.error === 'autoplay-blocked' && player.audio?.src && player.audio.paused) {
           try {
@@ -945,8 +961,7 @@ window.__ModuleLoader__.load({
         try {
           await player.sendControl(action);
         } catch (error) {
-          setMessage(String(error instanceof Error ? error.message : error));
-          setMessageIsError(true);
+          showMessage(String(error instanceof Error ? error.message : error), true);
         }
       }, [snap.playing, snap.track, snap.error]);
 
@@ -954,8 +969,7 @@ window.__ModuleLoader__.load({
         try {
           await player.sendControl(action);
         } catch (error) {
-          setMessage(String(error instanceof Error ? error.message : error));
-          setMessageIsError(true);
+          showMessage(String(error instanceof Error ? error.message : error), true);
         }
       }, []);
 
@@ -963,22 +977,19 @@ window.__ModuleLoader__.load({
         try {
           await player.sendControl('play', { trackId });
         } catch (error) {
-          setMessage(String(error instanceof Error ? error.message : error));
-          setMessageIsError(true);
+          showMessage(String(error instanceof Error ? error.message : error), true);
         }
       }, []);
 
       const rescan = useCallback(async () => {
         setBusy(true);
-        setMessage('');
+        showMessage('', false);
         try {
           const result = await apiPost('/rescan', {});
-          setMessage(result.message ?? '');
-          setMessageIsError(result.ok === false);
+          showMessage(result.message ?? '', result.ok === false);
           await refreshList(true);
         } catch (error) {
-          setMessage(String(error instanceof Error ? error.message : error));
-          setMessageIsError(true);
+          showMessage(String(error instanceof Error ? error.message : error), true);
         } finally {
           setBusy(false);
         }
@@ -986,7 +997,7 @@ window.__ModuleLoader__.load({
 
       const saveDirs = useCallback(async () => {
         setBusy(true);
-        setMessage('');
+        showMessage('', false);
         try {
           const list = dirsDraft
             .split(/\r?\n/)
@@ -994,12 +1005,10 @@ window.__ModuleLoader__.load({
             .filter((line) => line !== '');
           const result = await apiPost('/settings', { dirs: list });
           if (result.ok === false) {
-            setMessage(result.message ?? '保存失败');
-            setMessageIsError(true);
+            showMessage(result.message ?? '保存失败', true);
             return;
           }
-          setMessage(result.message ?? '');
-          setMessageIsError(false);
+          showMessage(result.message ?? '', false);
           if (Array.isArray(result.dirs)) {
             setDirs(result.dirs);
             setDirsDraft(result.dirs.join('\n'));
@@ -1007,8 +1016,7 @@ window.__ModuleLoader__.load({
           seenListRevision.current = -1;
           await refreshList(true);
         } catch (error) {
-          setMessage(String(error instanceof Error ? error.message : error));
-          setMessageIsError(true);
+          showMessage(String(error instanceof Error ? error.message : error), true);
         } finally {
           setBusy(false);
         }
