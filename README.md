@@ -3,6 +3,101 @@
 [![DSH Plugin](https://img.shields.io/badge/DSH-plugin-blue)](https://github.com/topics/dsh-plugin)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+**English** | [简体中文](#简体中文)
+
+Let the [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) desktop pet whale girl play songs from your **local music library**: request songs in the DSH chat, the pet shows a bubble, dances, and the music plays right inside the DSH window.
+
+![Pet integration: song bubble + dance](docs/screenshot-pet.png)
+
+![Mini player bar](docs/screenshot-player.png)
+
+## Features
+
+- **Chat-driven requests** — the `pet_music` tool (`play` / `sing` / `pause` / `resume` / `next` / `prev` / `stop` / `list` / `status` / `set_dirs` / `rescan`). Just say "play a song for the whale girl".
+- **Pet right-click menu** — registers "Request song / Next / Pause-Resume" under dsh-pet's "More" submenu, clickable with the mouse.
+- **Mini player bar** — docked under the composer (`conversation.composer.dock`): play/pause, prev/next, draggable seek bar (media fragments — it plays from wherever you drop the handle), volume, playlist, music-folder settings.
+- **Pet integration** — on track change the pet posts a bubble line and performs a dance (`light swing` → `cute otaku dance` → `idle humming`, tried in order); stays quiet while the pet is asleep or locked.
+- **Local music library** — recursive scan (up to 4 levels of subfolders), recognizes `artist - title.ext` from filenames.
+
+## Install & dependencies
+
+- Requires a DSH environment with **Node.js ≥ 20**.
+- **Optional dependency [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)** — pet integration (bubble, dance, right-click menu) only works with it installed.
+  Without dsh-pet the plugin degrades gracefully into a plain local music player (player bar + chat requests still work).
+- Install like any other DSH plugin: clone/download the repo into the DSH plugin directory (or `pnpm add github:bitfound/dsh-pet-music`) and restart DSH. The plugin mounts itself via `dsh.bundle.patch`; no manual config needed.
+
+## Quick start (music folder)
+
+1. On first run a default music folder is created:
+   - Windows: `C:\Users\<you>\.dsh\dsh-pet-music\music`
+   - macOS/Linux: `~/.dsh/dsh-pet-music/music`
+   containing a "put songs here" note and an original ~31 s demo track (`试听小样 - 鲸鱼娘的音乐盒.wav`) so you can confirm the whole chain works; delete them anytime.
+2. Drop songs (`mp3 / m4a / aac / flac / ogg / opus / wav / webm`) into the folder (subfolders supported), or click "Music folders" in the player bar to point it at a folder you already have (one absolute path per line, `~` allowed), then hit "Rescan".
+3. In the DSH chat say: "给鲸鱼娘放首歌" (play a song for the whale girl), "唱首周杰伦的歌" (sing something by Jay Chou), "下一首" (next track). Or right-click the pet → "More" → "Request song".
+4. The player bar shows the current track and progress; drag the bar to seek.
+
+You can also append folders via deployment config: set `config.dirs` (array) on the plugin row in `cordis.patch.yml`.
+
+## Limitations (read first)
+
+- **Not AI vocals**: it plays songs from your local music folder. Making the whale girl actually *sing a brand-new song* needs a music-generation service (e.g. Suno / MiniMax / ACE-Step with vocals) — a separate feature.
+- Audio plays inside the **DSH page** (browser/desktop window on the same machine); the transparent pet window itself makes no sound — the pet only provides bubble and motion reactions. Closing the DSH page stops playback.
+- Browsers may block autoplay: if the player bar says autoplay was blocked, just click play once (generally unaffected in the DSH desktop app).
+- Lyrics / online playlists / NetEase-style platform APIs are out of scope.
+- Playback state lives in Host process memory; after a DSH restart it starts from the top (playlist and folder settings persist).
+
+## Configuration
+
+`~/.dsh/dsh-pet-music/settings.json` (editable in the player UI; no hand-editing needed):
+
+| Field | Description | Default |
+|---|---|---|
+| `dirs` | Music folders (absolute paths or `~`-prefixed) | `[~/.dsh/dsh-pet-music/music, ~/Music]` |
+| `volume` | Initial volume 0–1 | `0.8` |
+| `petId` | Which pet to drive (when dsh-pet runs multiple pets) | `main` |
+
+## Architecture & audio flow
+
+- Host half (`index.js`) scans the library, keeps playback state, and mounts `/dsh-pet-music` behind DSH web auth; it also runs a separate loopback-only audio port that bypasses the DSH aggregation layer's gzip wrapping, making `Range/206` interaction reliable — the key to the seek bar working consistently everywhere.
+- Client half (`client.js`) polls the desired state and drives a single `<audio>` element rendering the player bar; on track change it talks to dsh-pet's HTTP endpoints (`/anim`, `/broadcast`, `/state`, `/menu/*`) — it never modifies dsh-pet files.
+- Seek uses media-fragment reload (`src#t=seconds`): playback decodes from wherever you dropped the handle.
+
+Host routes:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/list` | Library listing (no absolute paths) |
+| GET | `/stream?id=` | Audio stream, single-range Range / HEAD |
+| GET | `/state` | Desired playback state + last client report |
+| POST | `/control` | `{action, query?, trackId?, index?, volume?}` |
+| POST | `/report` | Client reports actual playback state |
+| POST | `/reaction` | Client reports pet-reaction outcome (diagnostics) |
+| GET/POST | `/settings` | Read / modify `dirs`, `volume`, `petId` |
+| POST | `/rescan` | Force a library rescan |
+
+## Security
+
+- Only audio files inside configured folders are readable; no arbitrary-path downloads — `/stream` accepts only scanned track ids.
+- The audio port binds `127.0.0.1` only; never exposed to the LAN.
+
+## Development
+
+```bash
+node --check index.js
+node --check client.js
+node --test test/*.test.mjs   # unit tests + smoke tests
+```
+
+## License
+
+Code MIT; the icon and the demo track are original to this plugin.
+
+---
+
+## 简体中文
+
+**[English](#english-)（开头）** | 简体中文（当前）
+
 给 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的桌宠鲸鱼娘加一个**本地音乐播放器**：
 在 DSH 对话里说"给鲸鱼娘放首歌"就能点歌，桌宠会弹气泡、跳舞，歌曲在 DSH 窗口里播放。
 
