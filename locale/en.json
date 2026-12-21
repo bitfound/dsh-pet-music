@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pet music",
+    "description": "Let the DSH desktop pet whale girl play songs from a local music folder: request songs in chat through the pet_music tool, use the pet's More menu (play / next / pause), or use the compact player under the composer. The pet shows a bubble and a dance when a song changes. Plays local audio only; it is not AI singing.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,12 @@
+# Local runtime state / private notes — never publish
+.dsh-project-memory/
+probe/
+music/
+*.log
+
+# Dependencies
+node_modules/
+
+# OS noise
+Thumbs.db
+.DS_Store

@@ -1,0 +1,4 @@
+# dsh-pet-music bundle layer: one Host plugin row and its browser half.
+- insert:
+    - id: dsh-pet-music
+      name: dsh-pet-music
